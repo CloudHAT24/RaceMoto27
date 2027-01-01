@@ -19,7 +19,7 @@ button:active{transform:translateY(4px);box-shadow:0 1px 0 #1b0a33}
 #pad{position:fixed;bottom:0;left:0;right:0;display:none;justify-content:space-between;padding:10px 10px calc(10px + env(safe-area-inset-bottom))}
 #pad button{width:18vw;max-width:90px;padding:16px 0;user-select:none;opacity:.85}
 #quit{position:fixed;top:10px;right:10px;width:auto;display:none}
-@media(pointer:coarse){#pad.on{display:flex}}
+#pad.on{display:flex}
 #menu{background:none;justify-content:flex-start}
 h1{color:#fff;text-shadow:0 6px 0 #1a0500;font-size:clamp(42px,9vw,84px)}
 #hero{height:30vh;min-height:150px;flex-shrink:0}
@@ -109,11 +109,11 @@ function step(b,k,dt,max){
     b.vx*=1-.35*dt;
   }
   b.vx=Math.max(0,Math.min(b.vx,boost?max*1.4:max));
-  const nx=b.x+b.vx*dt,gy=ground(nx),vy=b.air?b.vy:(ground(b.x+2)-ground(b.x))/2*b.vx,py=b.y+(vy+900*dt)*dt;
+  const nx=b.x+b.vx*dt,gy=ground(nx),vy=b.air?b.vy:(ground(b.x)-ground(b.x-2))/2*b.vx,py=b.y+(vy+900*dt)*dt;
   b.x=nx;
   if(py<gy-.6){
     b.air=true;b.y=py;b.vy=vy+900*dt;
-    b.w=(b.w||0)+((k.ArrowRight?1:0)-(k.ArrowLeft?1:0))*22*dt;b.w*=1-3.5*dt;const r=b.w*dt;b.a+=r;b.spin+=r;
+    b.w=(b.w||0)+((k.ArrowRight?1:0)-(k.ArrowLeft?1:0))*22*dt;b.w*=1-3.5*dt;const r=b.w*dt;b.a+=r;b.spin+=r;if(!k.ArrowLeft&&!k.ArrowRight)b.a+=(slope(nx)-b.a)*Math.min(1,3*dt);
   }else{
     const s=slope(nx);
     if(b.air){
@@ -225,7 +225,7 @@ function hud(now){
   g.textAlign='left';g.font='800 16px Rubik,sans-serif';g.fillStyle='#fff';
   all.forEach((b,i)=>{g.fillStyle=b.c;g.fillText(`${i+1}. ${b.n}  ${b.time?b.time.toFixed(1)+' s':Math.max(0,(END-b.x)/10|0)+' m'}`,12,24+i*18)});
   g.fillStyle='#0006';g.fillRect(12,30+all.length*18,120,12);g.fillStyle='#ff7b00';g.fillRect(12,30+all.length*18,120*Math.max(0,me.nitro),12);
-  const wait=(t0-now)/1000,msg=wait>0?Math.ceil(wait):me.time?`Finished #${all.indexOf(me)+1}`:me.down>0?'Crashed!':'';
+  const wait=(t0-now)/1000,msg=wait>0?Math.ceil(wait):me.time?`Finished #${all.indexOf(me)+1}`:me.down>0?'Crashed!':me.vx<20&&!keys.ArrowUp?'Hold Gas or ↑':'';
   if(msg){g.textAlign='center';g.font='400 56px "Rubik Dirt",Impact';g.fillStyle='#fff';g.fillText(msg,W/2,H*.3)}
 }
 function store(){
@@ -333,8 +333,10 @@ $('join').onclick=()=>{career=false;
 $('start').onclick=()=>{again=null;const s=Math.random()*100;send({t:'go',seed:s,sky});race(s)};
 $('solo').onclick=()=>{career=false;again=()=>$('solo').onclick();reset();race(Math.random()*100,true)};
 $('quit').onclick=()=>{$('result').style.display='none';paid=false;reset();state='menu';keys={};$('menu').style.display='';$('quit').style.display='none';$('pad').classList.remove('on');say('Pick a race.')};
-onkeydown=e=>{if(state==='race'&&(e.key===' '||e.key.startsWith('Arrow'))){e.preventDefault();keys[e.key]=1}};
-onkeyup=e=>keys[e.key]=0;
+const KEY={w:'ArrowUp',s:'ArrowDown',a:'ArrowLeft',d:'ArrowRight'},key=e=>KEY[e.key.toLowerCase()]||e.key;
+onblur=()=>{for(const k in keys)keys[k]=0};
+onkeydown=e=>{const k=key(e);if(state==='race'&&(k===' '||k.startsWith('Arrow'))){e.preventDefault();keys[k]=1}};
+onkeyup=e=>keys[key(e)]=0;
 document.querySelectorAll('#pad button').forEach(b=>{
   b.onpointerdown=()=>keys[b.dataset.k]=1;
   b.onpointerup=b.onpointercancel=b.onpointerleave=()=>keys[b.dataset.k]=0;
